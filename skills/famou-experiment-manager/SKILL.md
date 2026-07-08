@@ -121,6 +121,8 @@ famou-ctl experiment create \
 - If credits are sufficient, tell the user the estimated cost and **ask whether to submit the experiment now using the `ask_user` or `question` tool**.
 - If credits are insufficient, stop and tell the user the estimated cost, available credits if shown, and that they need to recharge.
 
+If `evaluator.py` contains `CLOUD_LOCKED_BEGIN/END`, verify the locked block has not drifted before dry-run or submission. If a hash or version marker exists, it must match the locked block. If drift is detected, stop and emit a semantic repair request instead of submitting.
+
 ### 2.6 Normal Mode: Submit the Experiment
 
 First complete **2.5 Dry-run Before Creating the Experiment**. Only proceed if credits are sufficient and the user confirms submission.
@@ -137,7 +139,7 @@ famou-ctl experiment create \
 - Command succeeds: Parse the JSON output and display key information such as experiment ID and status.
 - Poll experiment status every 30 seconds until online validation finishes.
 - Validation passed: Continue polling until the experiment has completed 1 to 2 evolution rounds, then print the experiment status and stop polling.
-- Validation failed: Show the failure details, fix the evaluator and initial solution as needed, delete the failed experiment, then resubmit.
+- Validation failed: Show the failure details, classify the failure before editing, then delete or stop the failed experiment if needed. Fix only compatibility failures locally. For evaluator semantic failures, emit a semantic repair request instead of modifying locked core logic.
 - Command fails: Show the error message and prompt the user to check their configuration or network connection.
 
 ### 2.7 Hybrid Mode: Submit the Experiment
@@ -155,7 +157,10 @@ famou-ctl test --config ./config.yaml --timeout <timeout_seconds>
 Handle output:
 
 - Test succeeds: continue to submission.
-- Test fails: stop submission, show the relevant error, fix `evaluator.py`, `init.py`, `prompt.md`, or `config.yaml` as needed, then rerun the local test.
+- Test fails: stop submission, show the relevant error, then classify the failure before editing:
+  - Compatibility failure: path, cwd, temp/output directory, field mapping, data loading, candidate I/O, return shape, timeout, dependency, or config reference. Fix minimally, then rerun the local test.
+  - Semantic failure: hard constraints, validity semantics, scoring formula, `combined_score` direction, metric definition, or invalidity checks. Do not patch evaluator semantics locally. Emit a semantic repair request for external review or regeneration.
+  - If `evaluator.py` contains `CLOUD_LOCKED_BEGIN/END`, never edit inside the locked block during local test repair.
 
 #### 2.7.2 Submit the experiment
 
@@ -200,7 +205,7 @@ Poll experiment status until online validation passes and the experiment has com
 Recommended check behavior:
 
 - Poll experiment status every 30 seconds until online validation finishes.
-- If validation fails, fix the evaluator and initial solution as needed, delete the failed experiment, then resubmit.
+- If validation fails, classify the failure before editing. Fix only compatibility failures locally. For evaluator semantic failures, delete or stop the failed experiment if needed, then emit a semantic repair request instead of modifying locked core logic.
 - If validation passes, continue polling until 3 to 5 evolution rounds have completed, then stop polling experiment status.
 - Read the last 50 to 100 lines of `.famou/eval_trace`.
 - Detect obvious evaluator errors, crashes, authentication failures, or repeated upload failures.
@@ -218,6 +223,30 @@ When parsing `famou-ctl experiment status <experiment-id> --json`, keep the oute
 - Inner `status: "RUNNING"`: the experiment has entered the evolution stage. The progress value is evolution progress. Continue polling until the desired 3 to 5 evolution rounds have completed.
 
 When reporting status to the user, label these values distinctly, for example as overall status, current stage, stage progress, and evolution rounds.
+
+### 2.9 Evaluator Semantic Repair Request
+
+Use this when local test, online validation, or worker monitoring shows that a required fix would change evaluator semantics.
+
+Do not include real private data values in the request.
+
+```json
+{
+  "request_type": "semantic_repair",
+  "artifact": "evaluator.py",
+  "issue_type": "hard_constraint_or_scoring_semantics",
+  "problem_id": "",
+  "experiment_id": "",
+  "core_version": "",
+  "locked_block_hash": "",
+  "local_diagnosis": "",
+  "evidence": [],
+  "proposed_change_summary": "",
+  "requires_external_regeneration": true
+}
+```
+
+Use empty strings for unknown IDs. Include safe evidence such as failing check names, stack traces without private values, missing field names, or contract mismatches.
 
 ---
 
