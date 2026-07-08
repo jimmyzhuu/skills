@@ -40,6 +40,7 @@ Resolve all required items below. Anything answerable from the workspace should 
 - [ ] Tables / files involved and how they relate
 - [ ] Data quality: missing values, duplicates, type inconsistencies, outliers
 - [ ] Preprocessing assumptions needed before evaluation
+- [ ] Data boundary: whether real data values may leave local, whether schema / field names / field meanings / business constraints may be shared with cloud generation
 
 **Task contract**
 - [ ] I/O: CLI args, input files, expected output
@@ -72,6 +73,11 @@ Write `problem.md` using the template below. Merge with existing content if it a
 - Data sources (file/table names, schema, field definitions)
 - Access method (path, format)
 - Data quality and preprocessing assumptions
+- Data boundary:
+  - Real data values: (allowed to leave local? yes/no)
+  - Schema, field names, field meanings: (allowed for cloud generation? yes/no)
+  - Business constraints and metric definitions: (allowed for cloud generation? yes/no)
+  - Desensitized statistics: default no unless explicitly approved
 
 ## 3. Constraints and Evaluation Basis
 - Hard constraints
